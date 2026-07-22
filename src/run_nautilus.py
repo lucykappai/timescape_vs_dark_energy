@@ -338,4 +338,4 @@ def run_nautilus(cfg):
         'ts':      sampler_ts,
     }
 
-    return samplers, _mu_at, log_like_bao
+    return samplers, _mu_at, log_like_bao, log_like_des

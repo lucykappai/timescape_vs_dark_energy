@@ -1,3 +1,6 @@
+import importlib.util
+from pathlib import Path
+
 import corner
 import matplotlib.pyplot as plt
 import numpy as np
@@ -147,7 +150,7 @@ def emcee_stats(samplers, cfg):
 
     return flats, medians
 
-def emcee_bic(flats, medians, cfg, _mu_at, log_like_bao):
+def emcee_bic(flats, medians, cfg, _mu_at, log_like_bao, log_like_des):
     # get data
     z_des, dm_des, _, inv_cov_des = prep_data.get_des_data(
         file_path='data/DES/DES-SN5YR-main/4_DISTANCES_COVMAT/DES-Dovekie_HD.csv',
@@ -187,7 +190,10 @@ def emcee_bic(flats, medians, cfg, _mu_at, log_like_bao):
         mu_shoes = _mu_at(z_shoes, theta, model_tag)
 
         if 'des' in ds:
-            chi2_des = calc_chi2(dm_des, mu_des, inv_cov_des)  
+            # chi2_des = calc_chi2(dm_des, mu_des, inv_cov_des)
+            
+            # Use log likelihood for DES to account for covariance matrix
+            chi2_des = -2 * log_like_des(theta, model_tag)
         else: 
             chi2_des = 0.0
         if 'shoes' in ds: 
@@ -248,7 +254,7 @@ def emcee_corner(flats, cfg):
         plt.close(fig)
         print(f'Saved: {fname}')
 
-def nautilus_stats(samplers, cfg, _mu_at, log_like_bao):
+def nautilus_stats(samplers, cfg, _mu_at, log_like_bao, log_like_des):
     import run_nautilus
     run_nautilus._STATE['cfg'] = cfg
     # get data
@@ -356,7 +362,8 @@ def nautilus_stats(samplers, cfg, _mu_at, log_like_bao):
         if cfg.get('flatLcdm') and tag == 'lcdm':
             params['ol0'] = 1.0 - params['om0']
 
-        chi2_des   = calc_chi2(dm_des,   _mu_at(z_des, params, tag),   inv_cov_des)   if 'des'   in ds else 0.0
+        # chi2_des   = calc_chi2(dm_des,   _mu_at(z_des, params, tag),   inv_cov_des)   if 'des'   in ds else 0.0
+        chi2_des = -2 * log_like_des(params, tag) if 'des' in ds else 0.0
         chi2_shoes = calc_chi2(dm_shoes, _mu_at(z_shoes, params, tag), inv_cov_shoes) if 'shoes' in ds else 0.0
         chi2_bao   = -2 * log_like_bao(params, tag) if 'bao' in ds else 0.0
         chi2_tot   = chi2_des + chi2_shoes + chi2_bao
